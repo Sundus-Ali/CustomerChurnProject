@@ -369,8 +369,86 @@ exports.predictChurn = async (req, res, next) => {
             })
         }
 
-        // Calculate predictions from ALL 3 MODELS
         const customerData = customer || req.body
+
+        // Try to call Python ML API first
+        let mlApiResponse = null
+        try {
+            const axios = require('axios')
+            const ML_API_URL = process.env.ML_API_URL || 'http://localhost:5001'
+
+            const response = await axios.post(`${ML_API_URL}/predict`, {
+                customer: {
+                    customerId: customerData.customerId,
+                    gender: customerData.gender,
+                    seniorCitizen: customerData.seniorCitizen,
+                    partner: customerData.partner,
+                    dependents: customerData.dependents,
+                    tenure: customerData.tenure,
+                    phoneService: customerData.phoneService,
+                    multipleLines: customerData.multipleLines,
+                    internetService: customerData.internetService,
+                    onlineSecurity: customerData.onlineSecurity,
+                    onlineBackup: customerData.onlineBackup,
+                    deviceProtection: customerData.deviceProtection,
+                    techSupport: customerData.techSupport,
+                    streamingTV: customerData.streamingTV,
+                    streamingMovies: customerData.streamingMovies,
+                    contract: customerData.contract,
+                    paperlessBilling: customerData.paperlessBilling,
+                    paymentMethod: customerData.paymentMethod,
+                    monthlyCharges: customerData.monthlyCharges,
+                    totalCharges: customerData.totalCharges
+                }
+            }, { timeout: 5000 })
+
+            if (response.data.success) {
+                mlApiResponse = response.data.data
+                console.log('✓ ML API prediction successful')
+            }
+        } catch (mlError) {
+            console.log('⚠️ ML API not available, using JavaScript fallback:', mlError.message)
+        }
+
+        // If ML API responded, use that data
+        if (mlApiResponse) {
+            return res.status(200).json({
+                success: true,
+                data: {
+                    customerId: customer?.customerId || 'New Customer',
+                    customerName: customer ? `Customer ${customer.customerId}` : 'New Customer',
+                    churnProbability: mlApiResponse.churnProbability,
+                    riskLevel: mlApiResponse.riskLevel,
+                    modelPredictions: mlApiResponse.modelPredictions,
+                    bestModel: mlApiResponse.bestModel,
+                    keyDrivers: mlApiResponse.keyDrivers,
+                    recommendations: mlApiResponse.recommendations,
+                    source: 'python_ml_api',
+                    features: {
+                        tenure: customerData.tenure,
+                        contract: customerData.contract,
+                        monthlyCharges: customerData.monthlyCharges,
+                        internetService: customerData.internetService,
+                        techSupport: customerData.techSupport,
+                        phoneService: customerData.phoneService,
+                        gender: customerData.gender,
+                        seniorCitizen: customerData.seniorCitizen,
+                        partner: customerData.partner,
+                        dependents: customerData.dependents,
+                        onlineSecurity: customerData.onlineSecurity,
+                        onlineBackup: customerData.onlineBackup,
+                        deviceProtection: customerData.deviceProtection,
+                        streamingTV: customerData.streamingTV,
+                        streamingMovies: customerData.streamingMovies,
+                        paperlessBilling: customerData.paperlessBilling,
+                        paymentMethod: customerData.paymentMethod,
+                        totalCharges: customerData.totalCharges
+                    }
+                }
+            })
+        }
+
+        // Fallback: Calculate predictions using JavaScript simulation
         const allModelPredictions = calculateAllModelPredictions(customerData)
 
         res.status(200).json({
@@ -391,6 +469,7 @@ exports.predictChurn = async (req, res, next) => {
                 bestModel: allModelPredictions.bestModel,
                 keyDrivers: allModelPredictions.keyDrivers,
                 recommendations: allModelPredictions.recommendations,
+                source: 'javascript_simulation',
                 features: {
                     tenure: customer?.tenure || req.body.tenure,
                     contract: customer?.contract || req.body.contract,
@@ -417,6 +496,7 @@ exports.predictChurn = async (req, res, next) => {
         next(error)
     }
 }
+
 
 // Helper function to calculate predictions from ALL 3 ML MODELS
 function calculateAllModelPredictions(customer) {

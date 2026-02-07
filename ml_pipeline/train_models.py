@@ -28,24 +28,36 @@ except ImportError:
     print("⚠️ XGBoost not installed. Will skip XGBoost model.")
 
 # Directories
-DATASETS_DIR = Path("datasets")
-MODELS_DIR = Path("models")
+BASE_DIR = Path(__file__).parent
+DATASETS_DIR = BASE_DIR / "datasets" / "training"
+MODELS_DIR = BASE_DIR / "models"
 MODELS_DIR.mkdir(exist_ok=True)
 
 def load_training_data():
-    """Load and combine Datasets 1, 2, 3 for training"""
+    """Load and combine all training datasets"""
     dfs = []
     
-    for i in range(1, 4):
-        file_path = DATASETS_DIR / f"dataset{i}.csv"
-        if file_path.exists():
+    # Find all CSV files in the training directory
+    csv_files = list(DATASETS_DIR.glob("*.csv"))
+    
+    if not csv_files:
+        print(f"⚠️ No CSV files found in: {DATASETS_DIR}")
+        # Try alternative naming patterns
+        for i in range(1, 4):
+            file_path = DATASETS_DIR / f"dataset{i}.csv"
+            if file_path.exists():
+                csv_files.append(file_path)
+    
+    for file_path in csv_files:
+        try:
             df = pd.read_csv(file_path)
             dfs.append(df)
-            print(f"✓ Loaded dataset{i}.csv: {len(df)} rows")
-        else:
-            print(f"⚠️ File not found: {file_path}")
+            print(f"✓ Loaded {file_path.name}: {len(df)} rows")
+        except Exception as e:
+            print(f"⚠️ Error loading {file_path.name}: {e}")
     
     if len(dfs) == 0:
+        print("⚠️ No training data found!")
         return None
     
     # Combine all training datasets
@@ -53,6 +65,7 @@ def load_training_data():
     print(f"\n📊 Combined training data: {len(combined_df)} rows")
     
     return combined_df
+
 
 def preprocess_data(df):
     """Preprocess data for ML training"""
@@ -102,7 +115,7 @@ def split_features_target(df):
     y = df['Churn']
     
     return X, y
-
+#Model one 
 def train_logistic_regression(X_train, X_test, y_train, y_test):
     """Train Logistic Regression model"""
     print("\n📈 Training Logistic Regression...")

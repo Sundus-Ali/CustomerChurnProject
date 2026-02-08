@@ -1,0 +1,5 @@
+Dataset,Rows,Columns,Target_Rate
+WA Telco,7043,21,26.5%
+Telecom Data,7043,21,26.5%
+E-commerce,350,11,33.1%
+Prediction,7043,33,N/A
